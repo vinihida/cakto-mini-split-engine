@@ -1,0 +1,357 @@
+{
+  "info": {
+    "name": "Cakto Mini Split Engine - Payments API",
+    "_postman_id": "3f2a0e2a-9f2d-4c4a-9e2c-3c9c2b0e6f4a",
+    "description": "Collection para testar o desafio Cakto Mini Split Engine.\n\nInclui cenarios cobertos pelos testes automatizados (pytest) e varios casos de validacao/idempotencia.\n\nObservacao: no Postman, para validar idempotencia, execute os requests “Retry” com a mesma Idempotency-Key e mesmo body.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Payments - fee + split (fluxo feliz)",
+      "item": [
+        {
+          "name": "PIX 0% fee + split 100% (expect 200)",
+          "description": "Corresponde ao teste: `test_pix_fee_zero_split_100_exact`.\n\nValida: platform_fee_amount=0.00, net_amount=gross_amount e ledger/outbox criados (em background do core).",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_pix_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"297.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"pix\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CARD 3x fee + split 70/30 (expect 200)",
+          "description": "Corresponde ao teste: `test_card_3x_split_70_30_sum_matches_net`.\n\nValida: platform_fee_amount=26.97, net_amount=273.03 e receivables somam exatamente o net (regra do centavo).",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_card_3x_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"300.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 3,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 70 },\n    { \"recipient_id\": \"affiliate_9\", \"role\": \"affiliate\", \"percent\": 30 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CARD 2x arredondamento (33/67) (expect 200)",
+          "description": "Corresponde ao teste: `test_split_rounding_one_cent_allocated_deterministically`.\n\nValida: platform_fee_amount=6.99, net_amount=93.01 e receivables = 30.69 (33%) e 62.32 (67%), somando exatamente o net.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_round_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"100.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 2,\n  \"splits\": [\n    { \"recipient_id\": \"r_33\", \"role\": \"producer\", \"percent\": 33 },\n    { \"recipient_id\": \"r_67\", \"role\": \"affiliate\", \"percent\": 67 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Idempotencia",
+      "item": [
+        {
+          "name": "Idempotencia same key/payload - 1a chamada (expect 200)",
+          "description": "Corresponde ao teste `test_idempotency_same_key_same_payload_does_not_duplicate`.\n\nExecute este request e guarde o `payment_id` retornado.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_same_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"50.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Idempotencia same key/payload - Retry (expect 200, mesmo payment_id)",
+          "description": "Corresponde ao segundo envio do mesmo teste.\n\nReenvie o mesmo body e a MESMA Idempotency-Key `idem_same_1`.\nA API deve retornar 200 e o mesmo `payment_id` (sem duplicar ledger/outbox).",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_same_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"50.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Idempotencia conflict - 1a chamada (expect 200)",
+          "description": "Corresponde ao teste `test_idempotency_same_key_different_payload_returns_conflict`.\n\nEssa chamada cria o vinculo entre key e payload (amount=50.00).",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_conflict_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"50.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Idempotencia conflict - 2a chamada (expect 409)",
+          "description": "Segundo envio do mesmo teste.\n\nMESMA Idempotency-Key `idem_conflict_1`, mas com payload diferente (amount=51.00).\nEsperado: 409 e detail `idempotency_key_payload_mismatch`.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "idem_conflict_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"51.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validacoes",
+      "item": [
+        {
+          "name": "Missing Idempotency-Key (expect 400)",
+          "description": "Valida a regra: header `Idempotency-Key` e obrigatorio em `/api/v1/payments`.\nEsperado: 400 com detail `missing_idempotency_key`.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"10.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 1,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 100 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/payments",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Checkout (nao persiste)",
+      "item": [
+        {
+          "name": "Quote CARD 3x (expect 200; nao persiste)",
+          "description": "Corresponde a semantica do endpoint opcional.\n\nValida apenas calculo: nao exige idempotencia e nao cria `Payment/Ledger/Outbox` no SQLite.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"300.00\",\n  \"currency\": \"BRL\",\n  \"payment_method\": \"card\",\n  \"installments\": 3,\n  \"splits\": [\n    { \"recipient_id\": \"producer_1\", \"role\": \"producer\", \"percent\": 70 },\n    { \"recipient_id\": \"affiliate_9\", \"role\": \"affiliate\", \"percent\": 30 }\n  ]\n}\n"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8000/api/v1/checkout/quote",
+              "protocol": "http",
+              "host": [
+                "127",
+                "0",
+                "0",
+                "1"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "checkout",
+                "quote"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
