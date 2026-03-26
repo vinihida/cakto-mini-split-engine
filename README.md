@@ -1,4 +1,4 @@
-# Cakto Mini Split Engine (Backend Senior)
+# Cakto Mini Split Engine
 
 ## Case / Resumo
 
